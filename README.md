@@ -36,6 +36,26 @@ import { nextAdapter } from "@domain-first/handlers-next";
 const nextEndpoint = createEndpoint()(nextAdapter);
 ```
 
+### How to stream a response
+
+Use a response format of `@domain-first/handlers-rest`, such as `passthrough()`, in `.output()`: the body is sent as is, without JSON encoding.
+
+```ts
+// app/api/chats/[chatId]/answer/route.ts
+import { passthrough } from "@domain-first/handlers-rest";
+import { UI_MESSAGE_STREAM_HEADERS } from "ai";
+
+export const POST = nextEndpoint(answer, { route: { method: "post", path: ["chats", ":chatId", "answer"] } })
+    .input(() => ({ body: z.object({ question: z.string() }) }))
+    .mapInput(({ params, body }) => ({ chatId: params.chatId, question: body.question }))
+    .output(() => ({
+        body: passthrough({ contentType: "text/event-stream", headers: UI_MESSAGE_STREAM_HEADERS }),
+    }))
+    .mapOutput((stream) => ({ body: stream }));
+```
+
+The stream reaches Next.js unchanged, so it is cancelled when the client disconnects. Requires `@domain-first/handlers-rest` `9.3.0` or later.
+
 ### How to serve all endpoints from one route
 
 Create a catch-all route named `[...path]` and pass the endpoints to `nextEndpoints`. Route paths are relative to the catch-all folder.

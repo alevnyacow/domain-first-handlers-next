@@ -1,7 +1,7 @@
 import { defineHandler } from '@domain-first/handlers';
-import { createEndpoint } from '@domain-first/handlers-rest';
+import { createEndpoint, passthrough } from '@domain-first/handlers-rest';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { expect, test } from '@rstest/core';
+import { expect, rstest, test } from '@rstest/core';
 import { NextRequest } from 'next/server';
 import { nextAdapter, nextEndpoints } from '../src';
 
@@ -132,4 +132,61 @@ test('nextEndpoints prefers static segments over parameters', async () => {
         );
         expect(await userPosts.json()).toEqual({ posts: '42' });
     }
+});
+
+const streamOf = (...chunks: string[]) =>
+    new ReadableStream<Uint8Array>({
+        start(controller) {
+            for (const chunk of chunks) {
+                controller.enqueue(new TextEncoder().encode(chunk));
+            }
+            controller.close();
+        }
+    });
+
+const streamHandler = (stream: () => ReadableStream<Uint8Array>) =>
+    defineHandler({
+        inputSchema: anySchema<object>(),
+        outputSchema: anySchema<ReadableStream<Uint8Array>>(),
+        handler: async () => stream()
+    });
+
+test('response formats are sent as is with their headers', async () => {
+    const answer = endpoint(
+        streamHandler(() => streamOf('data: a\n\n', 'data: b\n\n')),
+        { route: { method: 'post', path: ['answer'] }, successStatusCode: 201 }
+    )
+        .input(() => ({}))
+        .mapInput(() => ({}))
+        .output(() => ({
+            body: passthrough({
+                contentType: 'text/event-stream',
+                headers: { 'Cache-Control': 'no-cache' }
+            })
+        }))
+        .mapOutput((stream) => ({ body: stream }));
+
+    const response = await answer(request('/api/answer'));
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(await response.text()).toBe('data: a\n\ndata: b\n\n');
+});
+
+test('cancelling a streamed response cancels the handler stream', async () => {
+    const cancel = rstest.fn();
+    const answer = endpoint(
+        streamHandler(() => new ReadableStream<Uint8Array>({ cancel })),
+        { route: { method: 'post', path: ['answer'] } }
+    )
+        .input(() => ({}))
+        .mapInput(() => ({}))
+        .output(() => ({ body: passthrough() }))
+        .mapOutput((stream) => ({ body: stream }));
+
+    const response = await answer(request('/api/answer'));
+    await response.body?.cancel('gone');
+
+    expect(cancel).toHaveBeenCalledWith('gone');
 });

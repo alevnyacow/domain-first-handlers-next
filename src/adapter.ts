@@ -1,4 +1,7 @@
-import type { Adapter } from '@domain-first/handlers-rest';
+import type {
+    Adapter,
+    CookiesConfiguration
+} from '@domain-first/handlers-rest';
 import { cookies } from 'next/headers';
 import type { NextRequest, NextResponse } from 'next/server';
 
@@ -17,6 +20,35 @@ function jsonResponse<T>(data: T, init?: ResponseInit) {
             ...(init?.headers || {})
         }
     }) as any;
+}
+
+/**
+ * Sets response cookies through `next/headers`, with the options
+ * of `.output()` when there are any.
+ */
+async function setCookies(
+    values: object | undefined,
+    configuration: CookiesConfiguration = {}
+) {
+    if (!values) {
+        return;
+    }
+
+    const cookiesProvider = await cookies();
+
+    for (const [name, value] of Object.entries(values)) {
+        const cookieConfig = configuration[name];
+        cookiesProvider.set(
+            name,
+            value,
+            cookieConfig
+                ? {
+                      maxAge: cookieConfig.maxAge,
+                      httpOnly: cookieConfig.httpOnly
+                  }
+                : undefined
+        );
+    }
 }
 
 /**
@@ -48,23 +80,7 @@ export const nextAdapter: Adapter<
     },
     output: async (x) => {
         if (x.success) {
-            if (x.cookies) {
-                const cookiesProvider = await cookies();
-                const cookiesConfiguration = x.configuration?.cookies ?? {};
-                for (const cookie of Object.entries(x.cookies)) {
-                    const cookieConfig = cookiesConfiguration[cookie[0]];
-                    cookiesProvider.set(
-                        cookie[0],
-                        cookie[1],
-                        cookieConfig
-                            ? {
-                                  maxAge: cookieConfig.maxAge,
-                                  httpOnly: cookieConfig.httpOnly
-                              }
-                            : undefined
-                    );
-                }
-            }
+            await setCookies(x.cookies, x.configuration?.cookies);
 
             return jsonResponse(x.body, {
                 headers: x.headers ?? {},
@@ -73,5 +89,18 @@ export const nextAdapter: Adapter<
         }
 
         return jsonResponse(x.error, { status: x.statusCode });
+    },
+    // bodies of response formats (e.g. `passthrough()`) are sent as is:
+    // a stream stays the same object, so a client disconnect cancels it
+    rawOutput: async (x) => {
+        await setCookies(x.cookies, x.configuration?.cookies);
+
+        return new Response(
+            x.body as ConstructorParameters<typeof Response>[0],
+            {
+                headers: x.headers,
+                status: x.statusCode
+            }
+        ) as any;
     }
 };

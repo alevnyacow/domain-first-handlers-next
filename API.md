@@ -62,7 +62,7 @@ const nextAdapter: Adapter<
 **Behavior**
 
 - Endpoints built with it accept exactly the arguments Next.js passes to a route handler, so they can be exported from `route.ts` as `GET`, `POST`, … directly.
-- Implements every `Adapter` member, including the optional `input.pathParams`, so routes with path parameters are supported.
+- Implements every `Adapter` member, including the optional `input.pathParams` and `rawOutput`, so routes with path parameters and [response formats](#response-writing) (streams, already encoded bodies) are supported. `rawOutput` needs `@domain-first/handlers-rest` `9.3.0` or later.
 - A plain object, not a factory: it has no configuration.
 
 **Example**
@@ -117,6 +117,15 @@ How the result of an endpoint becomes a response.
 | Status    | `statusCode` (the endpoint's success status code)                                        |
 | Body      | `JSON.stringify(body)`. Empty when `body` is `undefined`.                                |
 | Headers   | `Content-Type: application/json`, then the result's `headers`. A `Content-Type` header in the result overrides the default. |
+
+**On success with a response format**
+
+For endpoints whose `.output()` body is a response format of `@domain-first/handlers-rest` (for example `passthrough()`), `rawOutput` is used instead:
+
+1. Cookies are set the same way as on success. See [Cookies](#cookies).
+2. Returns a `Response` with status `statusCode`, the serialized body as is and the headers the format and `.output()` give (`content-type` included). No `Content-Type: application/json` is added.
+
+A stream body stays the same object, so when the client disconnects, cancelling the response cancels the stream the handler returned. Errors of these endpoints are written as on failure.
 
 **On failure**
 
