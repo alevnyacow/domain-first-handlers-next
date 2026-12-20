@@ -1,3 +1,10 @@
+# [2.1.0](https://github.com/alevnyacow/domain-first-handlers-next/compare/v2.0.1...v2.1.0) (2026-12-20)
+
+
+### Features
+
+* send bodies of response formats with rawOutput ([447a1b9](https://github.com/alevnyacow/domain-first-handlers-next/commit/447a1b909db45645ee19295c0faeffd1e874a2b4))
+
 ## [2.0.1](https://github.com/alevnyacow/domain-first-handlers-next/compare/v2.0.0...v2.0.1) (2026-10-15)
 
 
