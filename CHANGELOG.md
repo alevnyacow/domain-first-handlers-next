@@ -1,3 +1,10 @@
+## [2.1.1](https://github.com/alevnyacow/domain-first-handlers-next/compare/v2.1.0...v2.1.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* cover adapter and endpoints completely ([e957ae3](https://github.com/alevnyacow/domain-first-handlers-next/commit/e957ae31af76290cecdf9be799757f485a1a668d))
+
 # [2.1.0](https://github.com/alevnyacow/domain-first-handlers-next/compare/v2.0.1...v2.1.0) (2026-12-20)
 
 
